@@ -1,5 +1,7 @@
 import 'package:atividade1/model/pokemon.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:atividade1/pokemon_home.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key, required this.title});
@@ -15,20 +17,46 @@ class _HomePageState extends State<HomePage> {
   late TextEditingController controllerNome;
   late TextEditingController controllerTipo;
   late TextEditingController controllerid;
+  String id = "";
+  bool isLoading = true;
+  late bool? yesno;
 
   @override
   void initState() {
-    controllerNome = TextEditingController();
-    controllerTipo = TextEditingController();
-    controllerid = TextEditingController();
+    _getpokemon();
     super.initState();
+  }
+
+  Future<void> _getpokemon() async {
+    setState(() {
+      isLoading = true;
+    });
+    var dio = Dio(
+      BaseOptions(
+        connectTimeout: Duration(seconds: 0),
+        baseUrl: 'https://6912660c52a60f10c82189ce.mockapi.io/api/v1',
+      ),
+    );
+    var response = await dio.get('/pokemon');
+    await Future.delayed(Duration(seconds: 2));
+    var listData = response.data;
+    for (var data in listData) {
+      ;
+      var pokemon = Pokemon(
+        name: data['name'],
+        type: data['type'],
+        type2: data['type2'],
+        id: data['id'],
+      );
+      poke.add(pokemon);
+    }
+    setState(() {
+      isLoading = false;
+    });
   }
 
   @override
   void dispose() {
-    controllerNome.dispose();
-    controllerTipo.dispose();
-    controllerid.dispose();
     super.dispose();
   }
 
@@ -39,61 +67,43 @@ class _HomePageState extends State<HomePage> {
         backgroundColor: Theme.of(context).colorScheme.inversePrimary,
         title: Text(widget.title),
       ),
-      body: Column(
-        children: [
-          const Padding(
-            padding: EdgeInsets.all(8.0),
-            child: Text(
-              'Bem-vindo à lista de Pokémon!',
-              style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(8.0),
-            child: TextFormField(
-              controller: controllerNome,
-              decoration: const InputDecoration(
-                border: OutlineInputBorder(),
-                labelText: 'Digite o nome do Pokémon',
+      body: isLoading
+          ? Center(child: CircularProgressIndicator())
+          : Expanded(
+              child: ListView.builder(
+                itemCount: poke.length,
+                itemBuilder: (context, index) {
+                  return ListTile(
+                    //"assets/vehicles.riv"
+                    leading: Image.asset(
+                      'assets/poke.ico',
+                      width: 24,
+                      height: 24,
+                    ),
+
+                    title: Text("#" + poke[index].id + " " + poke[index].name),
+                    subtitle: Text(
+                      poke[index].type + " / " + poke[index].type2,
+                    ),
+                    trailing: IconButton(
+                      icon: Icon(Icons.arrow_forward_ios_outlined),
+
+                      onPressed: () => {
+                        id = poke[index].id,
+                        _onPressedEditButton(id),
+                      },
+                    ),
+
+                    // onLongPress: () => _marcar()
+                    onLongPress: () => {
+                      id = poke[index].id,
+                      _onPressedDeleteButton(id),
+                    },
+                    onTap: () => {id = poke[index].id, _editar(id)},
+                  );
+                },
               ),
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(8.0),
-            child: TextFormField(
-              controller: controllerTipo,
-              decoration: const InputDecoration(
-                border: OutlineInputBorder(),
-                labelText: 'Digite o tipo do Pokémon',
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(8.0),
-            child: TextFormField(
-              controller: controllerid,
-              decoration: const InputDecoration(
-                border: OutlineInputBorder(),
-                labelText: 'Digite o id do Pokémon',
-              ),
-              keyboardType: TextInputType.number,
-            ),
-          ),
-          Expanded(
-            child: ListView.builder(
-              itemCount: poke.length,
-              itemBuilder: (context, index) {
-                return ListTile(
-                  leading: const Icon(Icons.catching_pokemon),
-                  title: Text('${poke[index].name} #${poke[index].id}'),
-                  subtitle: Text('Tipo: ${poke[index].type}'),
-                  trailing: const Icon(Icons.arrow_forward_ios),
-                );
-              },
-            ),
-          ),
-        ],
-      ),
       floatingActionButton: FloatingActionButton(
         onPressed: _adsonarpokemon,
         tooltip: 'Adicionar Pokémon',
@@ -103,35 +113,90 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _adsonarpokemon() {
-    String nomePokemon = controllerNome.text.trim();
-    if (nomePokemon.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Por favor, insira o nome do Pokémon.')),
-      );
-      return;
+    Navigator.of(context)
+        .push(
+          MaterialPageRoute(
+            builder: (context) {
+              return PokemonHome();
+            },
+          ),
+        )
+        .then((_) {
+          setState(() {
+            poke.clear();
+            _getpokemon();
+          });
+        });
+  }
+
+  void _onPressedDeleteButton(id) {
+    if (id != null) {
+      showDialog(
+        context: context,
+        builder: (BuildContext context) {
+          return AlertDialog(
+            title: Text("Excluir Pokémon"),
+            content: Text(
+              "Deseja realmente excluir o Pokémon de id #" + id + "?",
+            ),
+            actions: [
+              TextButton(
+                child: Text("Não"),
+                onPressed: () {
+                  Navigator.of(context).pop(false);
+                },
+              ),
+              TextButton(
+                child: Text("Sim"),
+                onPressed: () {
+                  Navigator.of(context).pop(true);
+                },
+              ),
+            ],
+          );
+        },
+      ).then((yesno) async {
+        if (yesno == true) {
+          var dio = Dio(
+            BaseOptions(
+              connectTimeout: Duration(seconds: 0),
+              baseUrl: 'https://6912660c52a60f10c82189ce.mockapi.io/api/v1',
+            ),
+          );
+          await dio.delete('/pokemon/$id');
+
+          setState(() {
+            poke.clear();
+            _getpokemon();
+          });
+        }
+      });
     }
-    String tipoPokemon = controllerTipo.text.trim();
-    if (tipoPokemon.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Por favor, insira o tipo do Pokémon.')),
-      );
-      return;
-    }
-    int? idPokemon = int.tryParse(controllerid.text.trim());
-    if (idPokemon == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Por favor, insira um id válido para o Pokémon.'),
+  }
+
+  void _onPressedEditButton(id) {
+    if (id != null) {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (context) {
+            return PokemonHome();
+          },
         ),
       );
-      return;
     }
-    var pokemon = Pokemon(name: nomePokemon, type: tipoPokemon, id: idPokemon);
-    setState(() {
-      poke.add(pokemon);
-      controllerNome.clear();
-      controllerTipo.clear();
-      controllerid.clear();
+  }
+
+  void _editar(String id) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (ctx) {
+          return PokemonHome(id: id);
+        },
+      ),
+    ).then((_) {
+      poke.clear();
+      _getpokemon();
     });
   }
 }
