@@ -1,4 +1,4 @@
-name: PokeFlutter
+name: atividade1
 description: "Pokedex caseira com flutter"
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
@@ -33,6 +33,12 @@ dependencies:
 
   dio: ^5.9.0
   rive: ^0.14.0-dev.6
+  flutter_launcher_icons: ^0.13.1
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/poke.png"
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
